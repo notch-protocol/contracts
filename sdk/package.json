@@ -1,0 +1,26 @@
+{
+  "name": "@notch-protocol/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for interacting with Notch Protocol",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "viem": "^2.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  },
+  "files": ["dist", "src"],
+  "license": "MIT"
+}
