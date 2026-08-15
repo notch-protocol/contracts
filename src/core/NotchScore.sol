@@ -17,12 +17,14 @@ contract NotchScore is INotchScore {
     // Paper §3.2: α=0.40 calibration, β=0.25 accuracy, γ=0.20 volume, δ=0.15 consistency
     uint256 public constant CALIBRATION_WEIGHT = 0.40e18;
     uint256 public constant ACCURACY_WEIGHT = 0.25e18;
-    uint256 public constant CONSISTENCY_WEIGHT = 0.20e18;
-    uint256 public constant VOLUME_WEIGHT = 0.15e18;
+    uint256 public constant VOLUME_WEIGHT = 0.20e18;
+    uint256 public constant CONSISTENCY_WEIGHT = 0.15e18;
     uint256 public constant EMA_DECAY = 0.95e18;
 
-    // Volume scoring: log2(count) / log2(MAX_VOLUME_CAP) — Paper §3.2: N_ref=500
+    // Volume scoring: log2(1 + N) / log2(1 + N_ref) — Paper §3.2: N_ref=500
     uint256 public constant MAX_VOLUME_CAP = 500;
+    // log2(501) in WAD. Constant so the denominator costs no gas per update.
+    uint256 public constant LOG2_VOLUME_CAP_WAD = 8968666793195208405;
 
     // ─── State ───────────────────────────────────────────────────────
 
@@ -187,16 +189,12 @@ contract NotchScore is INotchScore {
             consistency = uint64(WAD.divWad(WAD + scaledVariance));
         }
 
-        // Volume: log2(count) / log2(MAX_VOLUME_CAP)
-        uint256 logCount = FixedPointMath.log2Wad(s.totalResolved);
-        uint256 logMax = FixedPointMath.log2Wad(MAX_VOLUME_CAP);
-        uint64 volume;
-        if (logMax == 0) {
-            volume = 0;
-        } else {
-            uint256 v = logCount.divWad(logMax);
-            volume = v > WAD ? uint64(WAD) : uint64(v);
-        }
+        // Volume: log2(1 + N) / log2(1 + N_ref), N_ref = 500 — Paper §3.2.
+        // The +1 and the fractional logarithm both matter: without them this
+        // component is a step function that pays nothing between powers of two.
+        uint256 logCount = FixedPointMath.log2Wad(1 + s.totalResolved);
+        uint256 v = logCount.divWad(LOG2_VOLUME_CAP_WAD);
+        uint64 volume = v > WAD ? uint64(WAD) : uint64(v);
 
         return Score(accuracy, calibration, consistency, volume);
     }
