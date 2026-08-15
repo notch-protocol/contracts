@@ -32,6 +32,14 @@ contract MockNotchScore is INotchScore {
     function getPredictionCount(address predictor) external view override returns (uint256) {
         return counts[predictor];
     }
+
+    function getCalibration(address) external pure override returns (uint256) {
+        return 0;
+    }
+
+    function isActive(address predictor) external view override returns (bool) {
+        return counts[predictor] > 0;
+    }
 }
 
 // ─── NotchIndex Tests ───────────────────────────────────────────────

@@ -19,4 +19,10 @@ interface INotchScore {
 
     /// @notice Get total resolved predictions for a predictor
     function getPredictionCount(address predictor) external view returns (uint256);
+
+    /// @notice Get calibration score (1 - Brier). Paper §4.5 cross-protocol composability.
+    function getCalibration(address predictor) external view returns (uint256);
+
+    /// @notice Check if predictor has any resolved predictions. Paper §4.5.
+    function isActive(address predictor) external view returns (bool);
 }

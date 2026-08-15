@@ -186,6 +186,9 @@ contract DeployFull is Script {
         StakingModule staking = new StakingModule(address(token), address(engine), address(treasury));
         console.log("StakingModule:   ", address(staking));
 
+        // 3e. Wire staking into engine
+        engine.setStakingModule(address(staking));
+
         // ─── 4. Fund Engine ──────────────────────────────────────────
 
         (bool sent,) = address(engine).call{value: 0.01 ether}("");

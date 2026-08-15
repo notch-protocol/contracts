@@ -56,6 +56,8 @@ contract PredictionEngine is ReentrancyGuard, Pausable {
     IOracle public oracle;
     address public owner;
     address public scoreRegistry;
+    address public stakingModule;
+    address public assetScoreTracker;
 
     uint256 public nextPredictionId;
     uint256 public minRevealDelay = 5 minutes;
@@ -129,6 +131,11 @@ contract PredictionEngine is ReentrancyGuard, Pausable {
     /// @return predictionId The assigned prediction ID
     function commit(bytes32 commitHash) external whenNotPaused returns (uint256 predictionId) {
         if (commitHashToId[commitHash] != 0) revert CommitHashAlreadyUsed();
+
+        // Paper §2.1: predictor must have staked minimum $NOTCH
+        if (stakingModule != address(0)) {
+            require(IStakingCheck(stakingModule).isEligibleToPredict(msg.sender), "Must stake to predict");
+        }
 
         predictionId = ++nextPredictionId; // starts at 1, 0 = not found
 
@@ -239,6 +246,13 @@ contract PredictionEngine is ReentrancyGuard, Pausable {
         // Check resolution window hasn't expired
         if (block.timestamp > record.resolveTime + maxResolutionDelay) {
             record.status = Status.EXPIRED;
+            // Paper §2.1: non-reveal is scored as maximally incorrect (o=0)
+            if (scoreRegistry != address(0)) {
+                IScoreCallback(scoreRegistry).onPredictionResolved(
+                    record.predictor, predictionId, false, 99
+                );
+            }
+            predictorResolvedCount[record.predictor]++;
             emit PredictionExpired(predictionId);
             return;
         }
@@ -275,6 +289,13 @@ contract PredictionEngine is ReentrancyGuard, Pausable {
         if (scoreRegistry != address(0)) {
             IScoreCallback(scoreRegistry).onPredictionResolved(
                 record.predictor, predictionId, correct, record.confidence
+            );
+        }
+
+        // Notify asset score tracker if set
+        if (assetScoreTracker != address(0)) {
+            IAssetScoreCallback(assetScoreTracker).onPredictionResolved(
+                record.predictor, record.asset, correct, record.confidence
             );
         }
 
@@ -329,6 +350,14 @@ contract PredictionEngine is ReentrancyGuard, Pausable {
         scoreRegistry = _registry;
     }
 
+    function setStakingModule(address _module) external onlyOwner {
+        stakingModule = _module;
+    }
+
+    function setAssetScoreTracker(address _tracker) external onlyOwner {
+        assetScoreTracker = _tracker;
+    }
+
     function setMinRevealDelay(uint256 _delay) external onlyOwner {
         minRevealDelay = _delay;
     }
@@ -358,4 +387,14 @@ contract PredictionEngine is ReentrancyGuard, Pausable {
 /// @notice Callback interface for score registry
 interface IScoreCallback {
     function onPredictionResolved(address predictor, uint256 predictionId, bool correct, uint8 confidence) external;
+}
+
+/// @notice Callback interface for asset score tracker
+interface IAssetScoreCallback {
+    function onPredictionResolved(address predictor, bytes32 asset, bool correct, uint8 confidence) external;
+}
+
+/// @notice Interface for staking eligibility check
+interface IStakingCheck {
+    function isEligibleToPredict(address predictor) external view returns (bool);
 }

@@ -14,14 +14,15 @@ contract NotchScore is INotchScore {
     // ─── Constants ───────────────────────────────────────────────────
 
     uint256 public constant WAD = 1e18;
-    uint256 public constant ACCURACY_WEIGHT = 0.40e18;
-    uint256 public constant CALIBRATION_WEIGHT = 0.25e18;
+    // Paper §3.2: α=0.40 calibration, β=0.25 accuracy, γ=0.20 volume, δ=0.15 consistency
+    uint256 public constant CALIBRATION_WEIGHT = 0.40e18;
+    uint256 public constant ACCURACY_WEIGHT = 0.25e18;
     uint256 public constant CONSISTENCY_WEIGHT = 0.20e18;
     uint256 public constant VOLUME_WEIGHT = 0.15e18;
     uint256 public constant EMA_DECAY = 0.95e18;
 
-    // Volume scoring: log2(count) / log2(MAX_VOLUME_CAP)
-    uint256 public constant MAX_VOLUME_CAP = 10_000;
+    // Volume scoring: log2(count) / log2(MAX_VOLUME_CAP) — Paper §3.2: N_ref=500
+    uint256 public constant MAX_VOLUME_CAP = 500;
 
     // ─── State ───────────────────────────────────────────────────────
 
@@ -217,5 +218,18 @@ contract NotchScore is INotchScore {
         PredictorStats storage s = stats[predictor];
         if (s.totalResolved == 0) return 0;
         return s.brierSum / s.totalResolved;
+    }
+
+    /// @notice Calibration = 1 - BrierScore. Paper §4.5 cross-protocol composability.
+    function getCalibration(address predictor) external view override returns (uint256) {
+        PredictorStats storage s = stats[predictor];
+        if (s.totalResolved == 0) return 0;
+        uint256 avgBrier = s.brierSum / s.totalResolved;
+        return avgBrier >= WAD ? 0 : WAD - avgBrier;
+    }
+
+    /// @notice Check if predictor has any resolved predictions. Paper §4.5.
+    function isActive(address predictor) external view override returns (bool) {
+        return stats[predictor].totalResolved > 0;
     }
 }
